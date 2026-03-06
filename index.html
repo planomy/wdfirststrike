@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Writing Dojo | First Strike</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/compromise"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=JetBrains+Mono:wght@700&family=Bungee&display=swap');
+
+        :root {
+            --dojo-red: #ef4444;
+            --dojo-dark: #0f172a;
+            --dojo-panel: rgba(30, 41, 59, 0.7);
+        }
+
+        body {
+            background-color: var(--dojo-dark);
+            color: #f1f5f9;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+
+        .font-bungee { font-family: 'Bungee', cursive; }
+
+        /* The Forge Text Area */
+        .forge-input {
+            width: 100%;
+            min-height: 140px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 2px solid #334155;
+            border-radius: 12px;
+            padding: 1.5rem;
+            font-size: 1.25rem;
+            color: #e2e8f0;
+            outline: none;
+            transition: all 0.3s ease;
+            resize: none;
+            line-height: 1.6;
+        }
+        .forge-input:focus {
+            border-color: var(--dojo-red);
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.2);
+            background: rgba(15, 23, 42, 0.95);
+        }
+
+        /* Animations */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-5px); }
+            40%, 80% { transform: translateX(5px); }
+        }
+        .shake-error {
+            animation: shake 0.4s ease-in-out;
+            border-color: #ef4444 !important;
+            background: rgba(239, 68, 68, 0.1) !important;
+        }
+        .success-glow {
+            border-color: #22c55e !important;
+            box-shadow: 0 0 30px rgba(34, 197, 94, 0.3) !important;
+            background: rgba(34, 197, 94, 0.05) !important;
+        }
+
+        /* Belt Glows */
+        .belt-glow { transition: all 0.5s ease; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+
+        /* Training Set Buttons */
+        .set-btn { background: #1e293b; border: 1px solid #334155; color: #64748b; }
+        .set-btn.active { background: #ef4444; border-color: #f87171; color: white; box-shadow: 0 0 10px rgba(239, 68, 68, 0.4); }
+
+        /* Armory Pill (Replaces Blacklist Pill) */
+        .armory-pill {
+            display: inline-flex;
+            align-items: center;
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid rgba(59, 130, 246, 0.5);
+            color: #93c5fd;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin: 0 4px 4px 0;
+        }
+
+        /* Light Mode Theme Overrides */
+        body.light { background-color: #f8fafc; color: #0f172a; }
+        body.light .bg-slate-950 { background-color: #e2e8f0 !important; border-color: #cbd5e1 !important; }
+        body.light .bg-slate-950\/95 { background-color: rgba(241, 245, 249, 0.95) !important; }
+        body.light .bg-slate-900 { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; }
+        body.light .bg-slate-900\/80 { background-color: rgba(255, 255, 255, 0.9) !important; border-color: #e2e8f0 !important; }
+        body.light .bg-slate-800 { background-color: #ffffff !important; border-color: #e2e8f0 !important; }
+        body.light .text-white:not(.bg-red-600):not(.bg-green-600) { color: #0f172a !important; }
+        body.light .text-slate-200 { color: #1e293b !important; }
+        body.light .text-slate-300 { color: #334155 !important; }
+        body.light .text-slate-400 { color: #475569 !important; }
+        body.light .text-slate-500 { color: #64748b !important; }
+        body.light .forge-input { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
+        body.light .forge-input:focus { border-color: var(--dojo-red) !important; background-color: #ffffff !important; box-shadow: 0 0 20px rgba(239, 68, 68, 0.15) !important; }
+        body.light .set-btn { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #475569 !important; }
+        body.light .set-btn.active { background-color: var(--dojo-red) !important; color: #ffffff !important; border-color: #f87171 !important; box-shadow: 0 0 10px rgba(239, 68, 68, 0.3) !important; }
+        body.light #sensei-feedback { background-color: #f1f5f9 !important; border-left-color: #94a3b8 !important; }
+        body.light .armory-pill { background: rgba(59, 130, 246, 0.05); border-color: rgba(59, 130, 246, 0.3); color: #2563eb; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 transition-colors duration-300">
+
+    <!-- TIER SELECTION SCREEN -->
+    <div id="setup-screen" class="fixed inset-0 z-50 flex items-center justify-center p-6 bg-slate-950/95 backdrop-blur-md">
+        <div class="max-w-2xl w-full p-8 rounded-3xl bg-slate-900 border border-slate-700 shadow-2xl relative overflow-hidden">
+            <button onclick="toggleTheme()" class="theme-toggle-btn absolute top-6 right-6 w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-lg hover:bg-slate-700 transition z-20">☀️</button>
+
+            <div class="absolute -top-20 -right-20 w-64 h-64 bg-red-600 rounded-full blur-[100px] opacity-20 pointer-events-none"></div>
+            
+            <!-- ====== WRITING DOJO BRAND HEADER ====== -->
+            <div class="text-center mb-8 relative z-10 flex flex-col items-center">
+                
+                <div class="flex items-center justify-center gap-3 md:gap-4 mb-4">
+                    <svg class="w-10 h-10 md:w-12 md:h-12 text-red-500 shrink-0" viewBox="0 0 64 64" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M4,12 Q32,24 60,12 L60,18 Q32,30 4,18 Z" />
+                        <rect x="15" y="20" width="6" height="12" />
+                        <rect x="29" y="24" width="6" height="8" />
+                        <rect x="43" y="20" width="6" height="12" />
+                        <rect x="6" y="32" width="52" height="6" rx="2" />
+                        <rect x="14" y="38" width="8" height="22" rx="2" />
+                        <rect x="42" y="38" width="8" height="22" rx="2" />
+                    </svg>
+                    <h1 class="text-2xl md:text-4xl text-white mt-1 font-bungee italic" style="line-height: 1;">THE WRITING DOJO</h1>
+                </div>
+                
+                <span class="text-4xl mb-3 block drop-shadow-xl">⚔️</span>
+                
+                <p class="text-red-500 font-black text-lg tracking-[0.2em] uppercase">First Strike</p>
+
+            </div>
+            <!-- ======================================= -->
+            
+            <div class="mb-8 relative z-10 text-center">
+                <label class="block text-[10px] font-bold mb-3 text-slate-500 uppercase tracking-widest text-center">Select Opening Trial</label>
+                <div class="flex justify-center gap-2 flex-wrap" id="set-selectors">
+                    <button onclick="selectSet(0)" class="set-btn active px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition">Iron Trial</button>
+                    <button onclick="selectSet(1)" class="set-btn px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition">Shadow Trial</button>
+                    <button onclick="selectSet(2)" class="set-btn px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition">Storm Trial</button>
+                    <button onclick="selectSet(3)" class="set-btn px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition">Dragon Trial</button>
+                    <button onclick="selectSet(4)" class="set-btn px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition">Void Trial</button>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 relative z-10">
+                <!-- Academy -->
+                <button onclick="startDojo('academy')" class="flex flex-col items-center p-6 rounded-2xl bg-slate-800 border-2 border-slate-700 hover:border-blue-400 hover:bg-slate-700 transition group text-left w-full">
+                    <span class="text-3xl mb-3">📜</span>
+                    <h3 class="text-white font-black uppercase tracking-wider mb-2 text-center">The Academy</h3>
+                    <p class="text-xs text-slate-400 text-center">Year 4 Level<br>When, Where & Action Starts.</p>
+                </button>
+
+                <!-- Warrior -->
+                <button onclick="startDojo('warrior')" class="flex flex-col items-center p-6 rounded-2xl bg-slate-800 border-2 border-red-600 hover:bg-slate-700 hover:shadow-[0_0_20px_rgba(239,68,68,0.3)] transition group text-left w-full transform scale-105">
+                    <span class="text-3xl mb-3">🔥</span>
+                    <h3 class="text-red-500 font-black uppercase tracking-wider mb-2 text-center">The Warrior</h3>
+                    <p class="text-xs text-slate-400 text-center">Year 5/6 Level<br>Emotions, Preps & Why.</p>
+                </button>
+
+                <!-- Sensei -->
+                <button onclick="startDojo('sensei')" class="flex flex-col items-center p-6 rounded-2xl bg-slate-800 border-2 border-slate-700 hover:border-purple-500 hover:bg-slate-700 transition group text-left w-full">
+                    <span class="text-3xl mb-3">⛩️</span>
+                    <h3 class="text-white font-black uppercase tracking-wider mb-2 text-center">The Sensei</h3>
+                    <p class="text-xs text-slate-400 text-center">Year 7+ Level<br>Probability & Advanced Combos.</p>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN FORGE UI -->
+    <div id="main-app" class="hidden w-full max-w-[1200px] flex flex-col relative z-10 h-[90vh]">
+        
+        <div class="w-full flex justify-between items-center mb-3 px-2">
+            <button onclick="returnToSetup()" class="text-slate-400 hover:text-red-400 transition flex items-center gap-2 text-[11px] font-black uppercase tracking-widest z-20">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                Return to Dojo
+            </button>
+            
+            <button onclick="toggleTheme()" class="theme-toggle-btn w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-sm hover:bg-slate-700 transition z-20 shadow-lg">☀️</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1 min-h-0">
+            
+            <!-- LEFT PANEL: The Ninja Avatar -->
+            <div class="lg:col-span-4 bg-slate-900/80 rounded-3xl border border-slate-700 p-6 flex flex-col items-center justify-between shadow-xl backdrop-blur-sm">
+                
+                <div class="w-full text-center">
+                    <div class="text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em] mb-1" id="tier-display">Tier: Warrior</div>
+                    <h2 class="text-2xl font-black text-white uppercase italic tracking-tighter" id="belt-name-display">White Belt</h2>
+                    <div class="mt-4 flex justify-center gap-1 w-full" id="progress-dots">
+                        <!-- Dots generated by JS -->
+                    </div>
+                </div>
+
+                <!-- Ninja Character SVG -->
+                <div class="relative w-full aspect-square max-w-[280px] my-auto flex items-center justify-center">
+                    <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="w-full h-full drop-shadow-2xl">
+                        <circle cx="100" cy="100" r="80" id="ninja-glow" fill="#ffffff" opacity="0.05" class="belt-glow"/>
+                        <path d="M 60 70 C 60 40, 140 40, 140 70 C 140 90, 120 100, 100 100 C 80 100, 60 90, 60 70 Z" fill="#1e293b"/>
+                        <path d="M 70 65 C 70 55, 130 55, 130 65 C 130 75, 70 75, 70 65 Z" fill="#fcd34d"/>
+                        <circle cx="90" cy="65" r="4" fill="#0f172a"/>
+                        <circle cx="110" cy="65" r="4" fill="#0f172a"/>
+                        <path d="M 85 60 L 95 62 M 115 60 L 105 62" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+                        <path d="M 65 100 L 135 100 L 145 180 L 55 180 Z" fill="#0f172a"/>
+                        <path d="M 100 100 L 110 180" stroke="#1e293b" stroke-width="4"/>
+                        <path d="M 65 100 Q 40 130 45 160" fill="none" stroke="#0f172a" stroke-width="18" stroke-linecap="round"/>
+                        <path d="M 135 100 Q 160 130 155 160" fill="none" stroke="#0f172a" stroke-width="18" stroke-linecap="round"/>
+                        
+                        <!-- THE BELT -->
+                        <path id="ninja-belt" d="M 58 140 L 142 140 L 140 155 L 60 155 Z" fill="#ffffff" class="belt-glow"/>
+                        <rect x="90" y="138" width="20" height="20" rx="3" fill="#ffffff" id="ninja-belt-knot" class="belt-glow"/>
+                        <path id="ninja-belt-tail1" d="M 95 158 L 85 185 L 98 185 Z" fill="#ffffff" class="belt-glow"/>
+                        <path id="ninja-belt-tail2" d="M 105 158 L 115 180 L 102 180 Z" fill="#ffffff" class="belt-glow"/>
+                    </svg>
+                </div>
+
+                <div id="sensei-feedback" class="w-full bg-slate-950 border-l-4 border-slate-500 p-4 rounded-r-xl transition-all duration-300 transform translate-y-0 opacity-100 min-h-[80px] flex items-center">
+                    <p class="text-sm text-slate-300 italic">"The first word dictates the momentum of the strike. Choose wisely."</p>
+                </div>
+            </div>
+
+            <!-- RIGHT PANEL: The Workspace -->
+            <div class="lg:col-span-8 flex flex-col gap-4">
+                
+                <!-- Objective Briefing -->
+                <div class="bg-slate-900/80 rounded-3xl border border-slate-700 p-8 shadow-xl">
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="w-full">
+                            <h3 class="text-[11px] font-black text-red-500 uppercase tracking-[0.2em] mb-2 flex items-center gap-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                                The Boring Start
+                            </h3>
+                            <div id="target-tell" class="text-xl md:text-2xl font-bold text-slate-200 leading-relaxed border-l-2 border-red-500 pl-4 py-1 italic">
+                                <!-- Injected by JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-slate-950 p-5 rounded-2xl border border-blue-900/50 shadow-inner">
+                            <h3 class="text-[10px] font-black text-blue-400 uppercase tracking-[0.2em] mb-3 flex items-center gap-1">
+                                🗡️ The Armory (Suggested Starts)
+                            </h3>
+                            <div id="armory-words-container" class="flex flex-wrap">
+                                <!-- Injected by JS -->
+                            </div>
+                        </div>
+                        <div class="bg-slate-950 p-5 rounded-2xl border border-slate-800 shadow-inner">
+                            <h3 class="text-[10px] font-black text-green-500 uppercase tracking-[0.2em] mb-2 flex items-center gap-1">
+                                🎯 Sensei's Constraint
+                            </h3>
+                            <p id="constraint-text" class="text-sm text-slate-300">
+                                <!-- Injected by JS -->
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- The Editor (Input Area) -->
+                <div class="flex-1 bg-slate-900/80 rounded-3xl border border-slate-700 p-8 shadow-xl flex flex-col relative">
+                    <h3 class="text-[11px] font-black text-slate-500 uppercase tracking-[0.2em] mb-4">Execute The Strike (Type your new sentence)</h3>
+                    
+                    <textarea id="forge-textarea" class="forge-input flex-1" placeholder="Launch your attack with the correct opening word..." oninput="clearErrors()" spellcheck="false"></textarea>
+                    
+                    <div class="mt-6 flex justify-between items-center">
+                        <div class="text-xs font-bold text-slate-500" id="word-counter">Words: 0</div>
+                        
+                        <button id="btn-forge" onclick="attemptStrike()" class="px-10 py-4 rounded-xl bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-[0_0_20px_rgba(239,68,68,0.4)] transition transform hover:scale-105 italic flex items-center gap-2">
+                            <span>LAUNCH STRIKE</span> ⚡
+                        </button>
+
+                        <button id="btn-next" onclick="nextLevel()" class="hidden px-10 py-4 rounded-xl bg-green-600 text-white font-black uppercase tracking-widest text-sm shadow-[0_0_20px_rgba(34,197,94,0.4)] transition transform hover:scale-105 italic flex items-center gap-2">
+                            <span>NEXT BELT</span> 🥋
+                        </button>
+                    </div>
+
+                    <!-- Export Controls -->
+                    <div id="export-controls" class="mt-6 pt-4 border-t border-slate-800 flex justify-end gap-3 hidden">
+                        <button onclick="copyLog()" class="px-4 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-bold uppercase tracking-widest hover:bg-slate-700 transition flex items-center gap-2">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                            Copy Log
+                        </button>
+                        <a href="mailto:" id="email-log-btn" onclick="emailLog(this)" class="px-4 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-bold uppercase tracking-widest hover:bg-slate-700 transition flex items-center gap-2" style="text-decoration: none;">
+                            ✉️ Email Sensei
+                        </a>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Victory Modal -->
+    <div id="victory-screen" class="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-slate-950/95 backdrop-blur-md hidden">
+        <div class="max-w-md w-full p-10 rounded-3xl bg-slate-900 border-2 border-yellow-500 shadow-[0_0_50px_rgba(234,179,8,0.3)] text-center relative overflow-hidden">
+            <div class="text-6xl mb-4">⚡</div>
+            <h2 class="text-4xl font-black mb-2 text-yellow-500 uppercase tracking-tighter italic">Strike Mastered!</h2>
+            <p class="text-slate-300 mb-6 text-sm">You have conquered the armory and earned the Grandmaster belt. Submit your log to your Sensei.</p>
+            
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <button onclick="copyLog()" class="w-full py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 font-bold text-[10px] uppercase tracking-widest hover:bg-slate-700 transition flex justify-center items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    Copy Log
+                </button>
+                <a href="mailto:" id="email-log-btn-victory" onclick="emailLog(this)" class="w-full py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 font-bold text-[10px] uppercase tracking-widest hover:bg-slate-700 transition flex items-center justify-center gap-2" style="text-decoration: none;">
+                    ✉️ Email Sensei
+                </a>
+            </div>
+
+            <button onclick="location.reload()" class="w-full py-4 rounded-xl bg-yellow-600 text-slate-950 font-black text-lg hover:bg-yellow-500 transition uppercase tracking-widest italic">
+                Return to Dojo
+            </button>
+        </div>
+    </div>
+
+    <!-- Confirm Return Modal -->
+    <div id="confirm-modal" class="fixed inset-0 z-[200] flex items-center justify-center p-6 bg-slate-950/95 backdrop-blur-md hidden">
+        <div class="max-w-sm w-full p-8 rounded-3xl bg-slate-900 border border-slate-700 shadow-2xl text-center">
+            <h2 class="text-2xl font-black mb-2 text-red-500 uppercase tracking-tighter italic">Abandon Trial?</h2>
+            <p class="text-slate-300 mb-8 text-sm">Are you sure you want to return to the selection screen? Your current strike log will be lost.</p>
+            <div class="grid grid-cols-2 gap-4">
+                <button onclick="cancelReturn()" class="py-3 rounded-xl bg-slate-800 text-slate-300 font-bold uppercase tracking-widest hover:bg-slate-700 transition">Cancel</button>
+                <button onclick="confirmReturn()" class="py-3 rounded-xl bg-red-600 text-white font-bold uppercase tracking-widest hover:bg-red-500 transition shadow-[0_0_15px_rgba(239,68,68,0.4)]">Return</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const beltColors = [
+            { name: "White Belt", hex: "#ffffff", id: "white" },
+            { name: "Yellow Belt", hex: "#fde047", id: "yellow" },
+            { name: "Orange Belt", hex: "#f97316", id: "orange" },
+            { name: "Green Belt", hex: "#22c55e", id: "green" },
+            { name: "Blue Belt", hex: "#3b82f6", id: "blue" },
+            { name: "Purple Belt", hex: "#a855f7", id: "purple" },
+            { name: "Red Belt", hex: "#ef4444", id: "red" },
+            { name: "Brown Belt", hex: "#78350f", id: "brown" },
+            { name: "Black Belt", hex: "#111827", id: "black" },
+            { name: "Grandmaster", hex: "#fbbf24", id: "gold" }
+        ];
+
+        const countWords = (text) => text.trim().split(/\s+/).filter(w => w.length > 0).length;
+        const getFirstWord = (text) => (text.trim().split(/\s+/)[0] || "").toLowerCase().replace(/[^a-z]/g, '');
+
+        // Validations mapped directly to the poster categories
+        const rules = {
+            when: {
+                name: "WHEN",
+                desc: "Start your sentence with a WHEN word.",
+                armory: ['After', 'Before', 'During', 'While', 'Earlier', 'Already', 'Still', 'Soon', 'Usually', 'Today', 'Now', 'Eventually', 'Recently', 'Immediately', 'Later', 'Until', 'As', 'Once'],
+                check: (w) => ['after','before','during','while','earlier','already','still','soon','always','usually','today','now','seldom','sometime','occasionally','previously','eventually','recently','immediately','last','later','until','when','as','once'].includes(w)
+            },
+            where: {
+                name: "WHERE",
+                desc: "Start your sentence with a WHERE word.",
+                armory: ['Above', 'Beyond', 'Below', 'Underneath', 'Next', 'Outside', 'Inside', 'Within', 'Where', 'Over', 'Under', 'Off', 'On', 'Beside', 'Across', 'Through', 'Around', 'Near', 'Between'],
+                check: (w) => ['above','beyond','below','underneath','next','outside','inside','within','where','over','under','off','on','beside','downstairs','upstairs','across','elsewhere','through','somewhere','around','near','between','in','at','past'].includes(w)
+            },
+            why: {
+                name: "WHY",
+                desc: "Start your sentence with a WHY word.",
+                armory: ['Because', 'Due', 'So', 'With', 'Given', 'Owing', 'Seeing', 'Since', 'As'],
+                check: (w) => ['because','due','so','with','given','owing','seeing','since','as'].includes(w)
+            },
+            verb: {
+                name: "ACTION VERB",
+                desc: "Start your sentence with an ACTION VERB (usually ending in -ing).",
+                armory: ['Accepting', 'Avoiding', 'Catching', 'Choosing', 'Clearing', 'Damaging', 'Discovering', 'Enjoying', 'Facing', 'Falling', 'Feeling', 'Hiding', 'Holding', 'Improving', 'Listening', 'Moving', 'Releasing', 'Waiting', 'Watching'],
+                check: (w) => (w.endsWith('ing') && w.length > 4) || ['run','jump','stop','look'].includes(w)
+            },
+            prep: {
+                name: "PREPOSITIONAL",
+                desc: "Start your sentence with a PREPOSITIONAL phrase.",
+                armory: ['With', 'Without', 'Despite', 'Instead', 'Except', 'In', 'According', 'As', 'Aside', 'From', 'Associated', 'Responding', 'Involved', 'Focusing', 'Responsible', 'Aware', 'Based'],
+                check: (w) => ['with','without','despite','instead','except','in','according','as','aside','from','associated','responding','involved','focusing','responsible','dedicated','aware','composed','dissatisfied','based','optimistic','appreciated','reminded','confused','colliding','worrying','warned','adjusting','reacting','presented'].includes(w)
+            },
+            prob: {
+                name: "PROBABILITY",
+                desc: "Start your sentence with a PROBABILITY word.",
+                armory: ['Possibly', 'Certainly', 'Surely', 'Probably', 'Perhaps', 'Clearly', 'Indeed', 'Obviously', 'Maybe', 'Undoubtedly'],
+                check: (w) => ['possibly','certainly','surely','probably','perhaps','clearly','indeed','obviously','maybe','undoubtedly'].includes(w)
+            },
+            feeling: {
+                name: "FEELING",
+                desc: "Start your sentence with a FEELING word (often ending in -ed).",
+                armory: ['Angered', 'Amused', 'Calmed', 'Delighted', 'Elated', 'Aggravated', 'Agitated', 'Annoyed', 'Disgusted', 'Dismayed', 'Enraged', 'Exasperated', 'Furious', 'Ashamed', 'Crushed', 'Distressed', 'Horrified'],
+                check: (w) => w.endsWith('ed') || w.endsWith('en') || ['furious','anxious','nervous','jealous','envious','suspicious','happy','sad','mad','glad'].includes(w)
+            }
+        };
+
+        // MULTI-PROMPT DOJO DATA (150 Challenges)
+        // Trials: 0=Iron(Knights), 1=Shadow(Ninjas), 2=Storm(Survival), 3=Dragon(Magic), 4=Void(Sci-Fi)
+        const dojoDataPools = {
+            academy: [ // Yr 4 Focus: When, Where, Action Verbs
+                { rule: 'when', prompts: ["The knight drew his sword. The dragon roared.", "The ninja waited in the shadows. The guard walked past.", "The rain started pouring. The hikers built a shelter.", "The wizard cast a spell. The door opened.", "The alien ship landed. The crew prepared their blasters."] },
+                { rule: 'where', prompts: ["The treasure was hidden. It was under the floorboards.", "The secret scroll was kept. It was inside the vault.", "The bear was sleeping. It was deep inside the cave.", "The magical sword lay. It was beneath the frozen lake.", "The control panel was broken. It was next to the engine room."] },
+                { rule: 'verb', prompts: ["He swung his axe. He shattered the wooden shield.", "She climbed the high wall. She escaped the compound.", "They ran through the forest. They avoided the falling trees.", "He read the ancient book. He learned the secret history.", "She repaired the broken wiring. She saved the space station."] },
+                { rule: 'feeling', prompts: ["The king was terrified. He ran away from the battle.", "The spy was anxious. He checked his disguise.", "The survivor was exhausted. She collapsed in the snow.", "The elf was delighted. She found the rare glowing mushroom.", "The pilot was horrified. He saw the massive asteroid approaching."] },
+                { rule: 'prep', prompts: ["He fought bravely. He didn't have his helmet.", "She sneaked in silently. She used her dark cloak.", "They survived the cold. They used heavy wool blankets.", "He defeated the troll. He used only a wooden staff.", "She fixed the ship. She had limited oxygen."] },
+                { rule: 'when', prompts: ["The battle ended. The smoke finally cleared.", "The alarm stopped ringing. The thief ran away.", "The sun went down. The wolves began to howl.", "The potion turned purple. The witch stopped stirring.", "The laser hit the shield. The alarm started blaring."] },
+                { rule: 'where', prompts: ["The archers stood ready. They were on top of the castle wall.", "The getaway car waited. It was outside the bank.", "The rescue team searched. They looked across the snowy valley.", "The ancient dragon lived. It was beyond the dark mountains.", "The escaped prisoner hid. He was underneath the metal grates."] },
+                { rule: 'verb', prompts: ["The army marched forward. They chanted a war song.", "The assassin dodged the attack. He countered with a strike.", "The camper gathered dry wood. He prepared to make a fire.", "The sorcerer chanted loudly. He summoned a great storm.", "The cyborg hacked the terminal. He bypassed the main firewall."] },
+                { rule: 'feeling', prompts: ["The prince was deeply ashamed. He lowered his head.", "The detective was confused. He stared at the empty safe.", "The climber was determined. He reached for the next rock.", "The goblin was enraged. He smashed the golden plates.", "The captain was relieved. She saw the rescue fleet."] },
+                { rule: 'when', limit: 12, prompts: ["The castle walls finally broke. The enemy rushed inside.", "The master thief cracked the code. The vault clicked open.", "The hurricane hit the town. The old bridge collapsed.", "The cursed ring was destroyed. The dark magic vanished.", "The hyperdrive failed. The ship suddenly stopped moving."] }
+            ],
+            warrior: [ // Yr 5/6 Focus: Emotions, Preps, Why
+                { rule: 'prob', prompts: ["The army will win the war. They have more soldiers.", "The ninja is hiding in the room. I can hear him breathing.", "The storm will destroy the camp. The winds are too strong.", "The spell is going to fail. The wand is cracked.", "The alien base is empty. There are no life signs."] },
+                { rule: 'why', prompts: ["The castle fell. The stone walls were too weak.", "The mission failed. The spy dropped the tracking device.", "They lost the trail. The heavy snow covered the footprints.", "The potion exploded. The wizard added too much dragon scale.", "The shields deactivated. The main power core was damaged."] },
+                { rule: 'prep', prompts: ["He charged into battle. He ignored his severe injuries.", "She unlocked the heavy door. She used a bent paperclip.", "They survived the avalanche. They stayed inside the ice cave.", "He lifted the heavy boulder. He used his magical gauntlets.", "She bypassed the security grid. She used a stolen keycard."] },
+                { rule: 'feeling', prompts: ["The commander was furious. He yelled at the cowardly troops.", "The agent was highly suspicious. She checked the room for bugs.", "The explorer was incredibly frustrated. He threw the broken compass.", "The apprentice was totally crushed. He failed the final exam.", "The scientist was ecstatic. He finally found the cure."] },
+                { rule: 'verb', prompts: ["The gladiator swung his heavy mace. He knocked the beast down.", "The shadow vanished into the night. It left no trace behind.", "The river flooded the valley. It destroyed the small village.", "The witch cursed the royal family. She sealed their fate forever.", "The robot scanned the dark horizon. It searched for enemies."] },
+                { rule: 'prob', prompts: ["The king is lying. He won't look me in the eye.", "The trap is active. I see the tripwire on the floor.", "The ice will break soon. It is making cracking sounds.", "The legendary sword is real. I have seen the ancient maps.", "The black hole is growing. It is consuming the nearby stars."] },
+                { rule: 'why', prompts: ["The soldiers retreated quickly. The enemy dragon appeared in the sky.", "The thief got caught. He accidentally dropped the loud vase.", "The fire went out. The rain was pouring down heavily.", "The giant fell asleep. He drank the sleeping potion.", "The oxygen levels dropped. The hull was punctured by debris."] },
+                { rule: 'prep', prompts: ["The knights rode into the valley. They were led by their king.", "The hacker deleted the files. He acted according to the plan.", "The hiker kept walking. He ignored the freezing temperatures.", "The fairy flew away. She left the enchanted forest.", "The pilot steered the ship. She reacted to the sudden explosion."] },
+                { rule: 'feeling', prompts: ["The young squire was overwhelmed. He dropped his heavy shield.", "The hostage was terrified. He backed into the dark corner.", "The lost child was exhausted. She cried out for help.", "The old king was embittered. He refused to sign the treaty.", "The mutant was highly agitated. It slammed against the glass."] },
+                { rule: 'why', limit: 14, prompts: ["The bridge collapsed. The heavy wooden beams were rotting.", "The alarm triggered. The clumsy guard stepped on the sensor.", "The avalanche started. The loud gunshot echoed off the mountain.", "The spell was broken. The glowing crystal shattered into pieces.", "The spaceship crashed. The engines completely lost their main power."] }
+            ],
+            sensei: [ // Yr 7+ Focus: Probabilities, Advanced Combos
+                { rule: 'why', prompts: ["The fortress defenses crumbled. The relentless siege engines hammered the walls.", "The undercover operation was compromised. The informant leaked the meeting location.", "The expedition was completely doomed. The map was terribly inaccurate.", "The ancient prophecy came true. The twin moons aligned perfectly.", "The colony had to be evacuated. The toxic radiation levels spiked."] },
+                { rule: 'prob', prompts: ["The reinforcements will arrive by dawn. The scouts sent a message.", "The missing artifact is in the vault. We found the secret blueprints.", "The hurricane will miss the island. The wind patterns have shifted.", "The dark lord is returning. The shadows are growing longer.", "The AI has become sentient. It is rewriting its own code."] },
+                { rule: 'prep', prompts: ["The general devised a brilliant new strategy. He focused on the enemy's weak flank.", "The master thief bypassed the laser grid. She was aware of the patrol timings.", "The survivor built a sturdy shelter. He used only the materials around him.", "The sorcerer defended the high tower. He relied on his vast magical knowledge.", "The captain navigated the treacherous asteroid field. She reacted to the warning sirens."] },
+                { rule: 'feeling', prompts: ["The veteran soldier was deeply disillusioned. He threw his medals into the fire.", "The assassin was completely detached. She watched the target fall without blinking.", "The stranded sailor was totally hopeless. He stared blankly at the empty ocean.", "The cursed prince was profoundly depressed. He locked himself in the highest room.", "The rogue android was entirely confused. It could not process the new emotional data."] },
+                { rule: 'verb', prompts: ["The heavy cavalry smashed through the front lines. They broke the enemy formation.", "The agile spy vaulted over the concrete wall. She landed silently on the roof.", "The violent tornado ripped the roof off the barn. It tossed debris into the air.", "The powerful necromancer summoned a legion of undead. He raised his dark wooden staff.", "The massive dreadnought charged its primary weapons. It targeted the rebel space station."] },
+                { rule: 'when', prompts: ["The secret treaty was finally signed. The long and bloody war officially ended.", "The security cameras were disabled. The elite strike team breached the main facility.", "The rescue helicopter arrived. The freezing climbers had already lost all hope.", "The magical barrier shattered. The terrifying demon army flooded into the peaceful realm.", "The main reactor completely overloaded. The entire research facility violently detonated."] },
+                { rule: 'where', prompts: ["The legendary sword of kings was hidden securely. It was deep beneath the ancient ruins.", "The stolen microchip was successfully recovered. It was inside the lining of the briefcase.", "The rare medicinal herbs were discovered. They were growing high up on the mountain peak.", "The dark magical ritual was performed. It happened deep within the whispering woods.", "The highly classified data was stored safely. It was locked inside the central server core."] },
+                { rule: 'prob', prompts: ["The king's advisor is the true traitor. He has access to all the royal seals.", "The target knows we are following him. He keeps checking his rearview mirror.", "The avalanche was deliberately triggered. I heard an explosive charge detonate.", "The ancient curse is highly contagious. The villagers are all falling ill.", "The planetary defense shield is failing. The energy grid is fluctuating wildly."] },
+                { rule: 'prep', prompts: ["The knights held their ground firmly. They stood against the overwhelming enemy forces.", "The hacker successfully downloaded the files. She worked without triggering any system alarms.", "The lone wolf survived the harsh winter. He lived entirely off the freezing land.", "The young wizard conjured a brilliant light. He acted despite his overwhelming fear.", "The engineer stabilized the reactor core. He worked alongside the automated repair drones."] },
+                { rule: 'prob', limit: 15, prompts: ["The battle is already lost. The enemy forces have breached the inner gates.", "The diamond was stolen by a professional. The glass was cut perfectly.", "The rescue team will not make it. The blizzard is simply too severe.", "The dark wizard created the illusion. The shadows are moving unnaturally.", "The transmission was an elaborate trap. The signal originated from enemy space."] }
+            ]
+        };
+
+        // --- STATE VARIABLES ---
+        let currentTier = 'warrior';
+        let currentLevel = 0;
+        let activeData = [];
+        let forgeLog = []; 
+        let currentSetIndex = 0; 
+        let isLightMode = false; 
+        const trialNames = ["Iron Trial", "Shadow Trial", "Storm Trial", "Dragon Trial", "Void Trial"]; 
+
+        function toggleTheme() {
+            isLightMode = !isLightMode;
+            document.body.classList.toggle('light');
+            document.querySelectorAll('.theme-toggle-btn').forEach(btn => {
+                btn.innerHTML = isLightMode ? '🌙' : '☀️';
+            });
+            if (activeData.length > 0 && !document.getElementById('main-app').classList.contains('hidden')) {
+                loadLevel();
+            }
+        }
+
+        function selectSet(index) {
+            currentSetIndex = index;
+            document.querySelectorAll('.set-btn').forEach((btn, i) => {
+                if (i === index) btn.classList.add('active');
+                else btn.classList.remove('active');
+            });
+        }
+
+        function startDojo(tier) {
+            currentTier = tier;
+            currentLevel = 0;
+            forgeLog = []; 
+            
+            // Build the active session
+            activeData = dojoDataPools[tier].map(beltPool => {
+                const selectedPromptInfo = beltPool.prompts[currentSetIndex] || beltPool.prompts[0]; 
+                return {
+                    raw: selectedPromptInfo,
+                    ruleObj: rules[beltPool.rule],
+                    limit: beltPool.limit || 0
+                };
+            });
+            
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+            document.getElementById('export-controls').classList.add('hidden'); 
+            
+            const tierNames = { academy: "The Academy", warrior: "The Warrior", sensei: "The Sensei" };
+            document.getElementById('tier-display').innerText = `Tier: ${tierNames[tier]}`;
+            
+            buildProgressDots();
+            loadLevel();
+        }
+
+        function returnToSetup() {
+            if (currentLevel > 0) {
+                document.getElementById('confirm-modal').classList.remove('hidden');
+            } else {
+                confirmReturn();
+            }
+        }
+
+        function cancelReturn() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        function confirmReturn() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            document.getElementById('main-app').classList.add('hidden');
+            document.getElementById('setup-screen').classList.remove('hidden');
+            forgeLog = [];
+            currentLevel = 0;
+        }
+
+        function buildProgressDots() {
+            const container = document.getElementById('progress-dots');
+            container.innerHTML = '';
+            for(let i=0; i<10; i++) {
+                const dot = document.createElement('div');
+                dot.id = `dot-${i}`;
+                dot.className = `w-6 h-2 rounded-full transition-all duration-300 ${i === 0 ? 'bg-white shadow-[0_0_8px_#ffffff]' : 'bg-slate-700'}`;
+                container.appendChild(dot);
+            }
+        }
+
+        function loadLevel() {
+            const levelInfo = activeData[currentLevel];
+            const beltData = beltColors[currentLevel];
+
+            let displayColor = beltData.hex;
+            if (isLightMode && beltData.id === 'white') displayColor = '#0f172a';
+
+            document.getElementById('belt-name-display').innerText = beltData.name;
+            document.getElementById('belt-name-display').style.color = displayColor;
+            
+            document.getElementById('target-tell').innerText = `"${levelInfo.raw}"`;
+            
+            let constraintText = levelInfo.ruleObj.desc;
+            if (levelInfo.limit > 0) constraintText += ` MUST be exactly ${levelInfo.limit} words or less.`;
+            document.getElementById('constraint-text').innerText = constraintText;
+            
+            // Build Armory Pills
+            const armoryContainer = document.getElementById('armory-words-container');
+            // Show a random selection of 8 words from the armory to not overwhelm them
+            const shuffled = [...levelInfo.ruleObj.armory].sort(() => 0.5 - Math.random());
+            const selectedArmory = shuffled.slice(0, 8);
+            armoryContainer.innerHTML = selectedArmory.map(word => `<span class="armory-pill">${word}</span>`).join('');
+            
+            const textarea = document.getElementById('forge-textarea');
+            textarea.value = '';
+            textarea.focus();
+            updateWordCount();
+            clearErrors();
+
+            document.getElementById('btn-forge').classList.remove('hidden');
+            document.getElementById('btn-next').classList.add('hidden');
+
+            updateNinjaBelt(beltData.hex, currentLevel === 8, currentLevel === 9); 
+            
+            for(let i=0; i<10; i++) {
+                const dot = document.getElementById(`dot-${i}`);
+                let dotColor = beltColors[i].hex;
+                if (isLightMode && beltColors[i].id === 'white') dotColor = '#0f172a';
+
+                if (i < currentLevel) {
+                    dot.style.backgroundColor = dotColor;
+                    dot.style.boxShadow = 'none';
+                    dot.style.opacity = '0.5';
+                } else if (i === currentLevel) {
+                    dot.style.backgroundColor = dotColor;
+                    dot.style.boxShadow = `0 0 10px ${dotColor}`;
+                    dot.style.opacity = '1';
+                } else {
+                    dot.style.backgroundColor = isLightMode ? '#cbd5e1' : '#334155';
+                    dot.style.boxShadow = 'none';
+                    dot.style.opacity = '1';
+                }
+            }
+
+            senseiSpeak(`Focus your mind. Earn your ${beltData.name}.`, "#94a3b8");
+        }
+
+        function updateNinjaBelt(hexCode, isBlack, isGold) {
+            const beltPaths = ['ninja-belt', 'ninja-belt-knot', 'ninja-belt-tail1', 'ninja-belt-tail2'];
+            const glow = document.getElementById('ninja-glow');
+            
+            let displayHex = hexCode;
+            if (isLightMode && hexCode === '#ffffff') displayHex = '#e2e8f0';
+
+            beltPaths.forEach(id => {
+                document.getElementById(id).setAttribute('fill', displayHex);
+            });
+            
+            if (isBlack) {
+                beltPaths.forEach(id => document.getElementById(id).setAttribute('stroke', '#334155'));
+                glow.setAttribute('fill', '#ef4444');
+                glow.setAttribute('opacity', '0.15');
+            } else if (isGold) {
+                beltPaths.forEach(id => document.getElementById(id).setAttribute('stroke', '#b45309'));
+                glow.setAttribute('fill', '#fbbf24');
+                glow.setAttribute('opacity', '0.2');
+            } else {
+                beltPaths.forEach(id => document.getElementById(id).removeAttribute('stroke'));
+                glow.setAttribute('fill', (isLightMode && hexCode === '#ffffff') ? '#94a3b8' : displayHex);
+                glow.setAttribute('opacity', '0.1');
+            }
+        }
+
+        document.getElementById('forge-textarea').addEventListener('input', updateWordCount);
+
+        function updateWordCount() {
+            const text = document.getElementById('forge-textarea').value;
+            const words = countWords(text);
+            const levelInfo = activeData[currentLevel];
+            const counter = document.getElementById('word-counter');
+            
+            if (levelInfo && levelInfo.limit > 0) {
+                counter.innerHTML = `Words: <span class="${words > levelInfo.limit ? 'text-red-500' : 'text-green-500'}">${words}</span> <span class="font-normal text-[10px]">(Max ${levelInfo.limit} words)</span>`;
+            } else {
+                counter.innerHTML = `Words: <span class="text-blue-500">${words}</span>`;
+            }
+        }
+
+        function clearErrors() {
+            const textarea = document.getElementById('forge-textarea');
+            textarea.classList.remove('shake-error');
+            textarea.classList.remove('success-glow');
+        }
+
+        function attemptStrike() {
+            const textarea = document.getElementById('forge-textarea');
+            const text = textarea.value.trim();
+            const levelInfo = activeData[currentLevel];
+            const words = countWords(text);
+
+            if (words < 3) {
+                triggerError("Your strike is too weak. Write a complete sentence.");
+                return;
+            }
+
+            if (levelInfo.limit > 0 && words > levelInfo.limit) {
+                triggerError(`Grandmaster rules: Your strike must be ${levelInfo.limit} words or less.`);
+                return;
+            }
+
+            // Check the first word
+            const firstWord = getFirstWord(text);
+            const isValid = levelInfo.ruleObj.check(firstWord);
+
+            if (!isValid) {
+                triggerError(`Your first word ("${firstWord.toUpperCase()}") does not match the ${levelInfo.ruleObj.name} constraint! Check the armory.`);
+                return;
+            }
+
+            // If it passes
+            triggerSuccess();
+        }
+
+        function triggerError(msg) {
+            const textarea = document.getElementById('forge-textarea');
+            textarea.classList.remove('shake-error');
+            void textarea.offsetWidth; 
+            textarea.classList.add('shake-error');
+            senseiSpeak(`❌ ${msg}`, "#ef4444");
+        }
+
+        function triggerSuccess() {
+            const textarea = document.getElementById('forge-textarea');
+            textarea.classList.add('success-glow');
+            
+            if (!forgeLog[currentLevel]) {
+                forgeLog[currentLevel] = {
+                    belt: beltColors[currentLevel].name,
+                    raw: activeData[currentLevel].raw,
+                    constraint: `Start with ${activeData[currentLevel].ruleObj.name}`,
+                    forged: textarea.value.trim()
+                };
+                document.getElementById('export-controls').classList.remove('hidden');
+            }
+            
+            const beltColor = beltColors[currentLevel].hex;
+            confetti({
+                particleCount: 100,
+                spread: 70,
+                origin: { y: 0.6 },
+                colors: [beltColor, '#ffffff', '#000000']
+            });
+
+            senseiSpeak(`✅ A devastating opening strike. Well done.`, "#22c55e");
+            
+            document.getElementById('btn-forge').classList.add('hidden');
+            document.getElementById('btn-next').classList.remove('hidden');
+        }
+
+        function nextLevel() {
+            currentLevel++;
+            if (currentLevel >= 10) {
+                showVictory();
+            } else {
+                loadLevel();
+            }
+        }
+
+        function senseiSpeak(msg, colorHex) {
+            const box = document.getElementById('sensei-feedback');
+            box.style.borderLeftColor = colorHex;
+            box.innerHTML = `<p class="text-sm font-bold italic" style="color: ${colorHex}">${msg}</p>`;
+            
+            box.classList.add('translate-y-2');
+            setTimeout(() => box.classList.remove('translate-y-2'), 200);
+        }
+
+        function generateLogText() {
+            const tierNames = { academy: "The Academy", warrior: "The Warrior", sensei: "The Sensei" };
+            let text = `WRITING DOJO: FIRST STRIKE LOG\n`;
+            text += `Tier: ${tierNames[currentTier]}\n`;
+            text += `Trial: ${trialNames[currentSetIndex]}\n`;
+            text += `Strikes Executed: ${forgeLog.filter(Boolean).length}/10\n\n`;
+            
+            forgeLog.forEach((entry) => {
+                if(!entry) return;
+                // Plain text version for mailto: fallback (one line)
+                text += `${entry.belt} - "${entry.raw}" - ${entry.constraint}: ${entry.forged}\n`;
+            });
+            
+            return text;
+        }
+
+        function generateLogHTML() {
+            const tierNames = { academy: "The Academy", warrior: "The Warrior", sensei: "The Sensei" };
+            let html = `<div style="color: #000000 !important; background-color: transparent !important; font-family: Arial, sans-serif; font-size: 11pt; line-height: 1.5;">`;
+            html += `<strong style="color: #000000 !important;">WRITING DOJO: FIRST STRIKE LOG</strong><br>`;
+            html += `<span style="color: #000000 !important;">Tier: ${tierNames[currentTier]}</span><br>`;
+            html += `<span style="color: #000000 !important;">Trial: ${trialNames[currentSetIndex]}</span><br>`;
+            html += `<span style="color: #000000 !important;">Strikes Executed: ${forgeLog.filter(Boolean).length}/10</span><br><br>`;
+            
+            forgeLog.forEach((entry) => {
+                if(!entry) return;
+                // Rich text version for Clipboard Copy (one line with formatting)
+                html += `<span style="color: #000000 !important;">${entry.belt} - <em>"${entry.raw}"</em> - <u>${entry.constraint}</u>: <strong>${entry.forged}</strong></span><br>`;
+            });
+            
+            html += `</div>`;
+            return html;
+        }
+
+        function copyLog() {
+            const html = generateLogHTML();
+            const temp = document.createElement("div"); 
+            temp.innerHTML = html;
+            temp.style.all = "initial"; 
+            temp.style.position = "absolute";
+            temp.style.left = "-9999px";
+            temp.style.top = "0";
+            temp.style.color = "#000000";
+            temp.style.backgroundColor = "#ffffff";
+            document.body.appendChild(temp); 
+            
+            const selection = window.getSelection();
+            const range = document.createRange();
+            range.selectNodeContents(temp);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            
+            document.execCommand("copy"); 
+            document.body.removeChild(temp);
+            selection.removeAllRanges();
+            
+            senseiSpeak("Strike log copied to clipboard. Show your Sensei.", "#3b82f6");
+        }
+
+        function emailLog(el) {
+            const text = generateLogText();
+            const tierNames = { academy: "The Academy", warrior: "The Warrior", sensei: "The Sensei" };
+            const subject = encodeURIComponent(`Writing Dojo: First Strike Log - ${tierNames[currentTier]} (${trialNames[currentSetIndex]})`);
+            const body = encodeURIComponent(text);
+            el.href = `mailto:?subject=${subject}&body=${body}`;
+            senseiSpeak("Email dispatch ready.", "#3b82f6");
+        }
+
+        function showVictory() {
+            document.getElementById('main-app').classList.add('blur-sm');
+            const vs = document.getElementById('victory-screen');
+            vs.classList.remove('hidden');
+            
+            const duration = 3000;
+            const end = Date.now() + duration;
+            (function frame() {
+                confetti({ particleCount: 5, angle: 60, spread: 55, origin: { x: 0 }, colors: ['#fbbf24', '#ef4444'] });
+                confetti({ particleCount: 5, angle: 120, spread: 55, origin: { x: 1 }, colors: ['#fbbf24', '#ef4444'] });
+                if (Date.now() < end) requestAnimationFrame(frame);
+            }());
+        }
+
+        document.getElementById('forge-textarea').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                if (!document.getElementById('btn-forge').classList.contains('hidden')) {
+                    attemptStrike();
+                } else {
+                    nextLevel();
+                }
+            }
+        });
+
+    </script>
+</body>
+</html>
